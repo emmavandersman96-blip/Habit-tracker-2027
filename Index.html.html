@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="nl" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Habit Flow – Push, Stabilize & Repair</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              light: '#F8FAFC',
+              dark: '#0F172A',
+            },
+            card: {
+              light: '#FFFFFF',
+              dark: '#1E293B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    /* Subtiele scrollbar verbergen voor horizontale dag-strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    /* Safe area voor moderne telefoons */
+    .pb-safe {
+      padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    }
+    .nav-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen antialiased selection:bg-emerald-200 dark:selection:bg-emerald-800">
+
+  <!-- Toast Melding -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+    <div id="toast-content" class="bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-2.5 rounded-2xl shadow-lg text-sm font-medium flex items-center gap-2 whitespace-nowrap">
+      <span id="toast-text">Opgeslagen</span>
+    </div>
+  </div>
+
+  <!-- Laadscherm -->
+  <div id="loading-screen" class="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-6">
+    <div class="w-12 h-12 rounded-2xl bg-emerald-600/10 dark:bg-emerald-500/20 flex items-center justify-center mb-4">
+      <svg class="w-6 h-6 text-emerald-600 dark:text-emerald-400 animate-spin" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+      </svg>
+    </div>
+    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Tracker wordt geladen...</p>
+  </div>
+
+  <!-- Wachtwoord / PIN Vergrendelscherm -->
+  <div id="lock-screen" class="hidden fixed inset-0 z-40 bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-6 overflow-y-auto">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200/70 dark:border-slate-800 p-7 animate-fade-in">
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4 shadow-sm">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+          </svg>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Habit Flow</h1>
+        <p id="lock-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
+          Stel een wachtwoord of PIN in om je tracker te beveiligen.
+        </p>
+      </div>
+
+      <form id="lock-form" class="space-y-4">
+        <div>
+          <label for="lock-password-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Wachtwoord of PIN
+          </label>
+          <input
+            id="lock-password-input"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Voer minimaal 4 tekens in..."
+            class="w-full px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base transition"
+            required
+          />
+        </div>
+
+        <div id="lock-confirm-wrapper" class="hidden">
+          <label for="lock-password-confirm" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Bevestig wachtwoord / PIN
+          </label>
+          <input
+            id="lock-password-confirm"
+            type="password"
+            autocomplete="new-password"
+            placeholder="Herhaal je wachtwoord..."
+            class="w-full px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-base transition"
+          />
+        </div>
+
+        <p id="lock-error" class="hidden text-sm text-rose-600 dark:text-rose-400 font-medium text-center bg-rose-50 dark:bg-rose-950/50 py-2 px-3 rounded-xl"></p>
+
+        <button
+          type="submit"
+          id="lock-submit-btn"
+          class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-semibold shadow-md shadow-emerald-600/20 transition text-base"
+        >
+          Instellen &amp; Openen
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 text-center">
+        <p class="text-xs text-slate-400 dark:text-slate-500">
+          Push · Stabilize · Repair systeem
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hoofdapplicatie -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col max-w-lg mx-auto relative">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-slate-50/85 dark:bg-slate-950/85 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/60 px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 id="header-title" class="text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">Vandaag</h1>
+        <p id="header-subtitle" class="text-xs text-slate-500 dark:text-slate-400 font-medium"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- Donkere/Lichte modus knop -->
+        <button id="theme-toggle-btn" aria-label="Wissel thema" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+          <!-- Zon icoon (voor dark mode) -->
+          <svg id="icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Maan icoon (voor light mode) -->
+          <svg id="icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+          </svg>
+        </button>
+        <!-- Snel vergrendelen knop -->
+        <button id="quick-lock-btn" aria-label="App vergrendelen" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Inhoud van de actieve tab -->
+    <main class="flex-1 px-4 pt-4 pb-safe space-y-4">
+
+      <!-- TAB 1: VANDAAG -->
+      <section id="tab-today" class="space-y-4 animate-fade-in">
+        <!-- Week navigatie + dag-strip -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-3">
+            <button id="today-prev-week" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 active:scale-95 transition" aria-label="Vorige week">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div class="text-center">
+              <span id="today-week-label" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Deze week</span>
+              <p id="today-week-dates" class="text-sm font-semibold text-slate-900 dark:text-white"></p>
+            </div>
+            <button id="today-next-week" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 active:scale-95 transition" aria-label="Volgende week">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+
+          <!-- 7 Dagen Strip (Ma t/m Zo) -->
+          <div id="day-strip" class="grid grid-cols-7 gap-1.5">
+            <!-- Dynamisch gevuld -->
+          </div>
+        </div>
+
+        <!-- Voortgangsbalk van de geselecteerde dag -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <span id="selected-day-label" class="text-sm font-semibold text-slate-800 dark:text-slate-100">Vandaag</span>
+            <span id="daily-progress-text" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full">0 / 0 gedaan</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="daily-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Habit Lijst voor deze dag -->
+        <div id="today-habits-list" class="space-y-3">
+          <!-- Dynamisch gevuld -->
+        </div>
+
+        <!-- Lege staat -->
+        <div id="today-empty-state" class="hidden bg-white dark:bg-slate-900 rounded-3xl p-8 text-center border border-dashed border-slate-300 dark:border-slate-700">
+          <p class="text-slate-500 dark:text-slate-400 text-sm mb-4">Je hebt nog geen habits ingesteld.</p>
+          <button onclick="switchTab('habits')" class="px-5 py-2.5 rounded-2xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition">
+            Eerste habit toevoegen
+          </button>
+        </div>
+
+        <!-- Zondagse reminder banner -->
+        <div id="sunday-banner" class="hidden bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-3xl p-4 shadow-md flex items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-sm">Het is zondag! Tijd voor je evaluatie</p>
+            <p class="text-xs text-emerald-50 mt-0.5">Bekijk of je een Push, Stabilize of Repair week had.</p>
+          </div>
+          <button onclick="switchTab('weekly')" class="shrink-0 px-3.5 py-2 rounded-xl bg-white text-emerald-700 text-xs font-bold hover:bg-emerald-50 active:scale-95 transition">
+            Bekijken
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: WEEKSCORE (ZONDAGSE EVALUATIE) -->
+      <section id="tab-weekly" class="hidden space-y-4 animate-fade-in">
+        <!-- Week selector -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+          <button id="weekly-prev-btn" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition" aria-label="Vorige week">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="text-center">
+            <p id="weekly-title-badge" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Huidige week</p>
+            <p id="weekly-date-range" class="text-base font-bold text-slate-900 dark:text-white mt-0.5"></p>
+          </div>
+          <button id="weekly-next-btn" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition" aria-label="Volgende week">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Hoofd Score Kaart (Push / Stabilize / Repair) -->
+        <div id="weekly-status-card" class="rounded-3xl p-6 shadow-sm border transition-colors duration-300 text-center">
+          <div id="weekly-status-pill" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3">
+            <!-- Push / Stabilize / Repair -->
+          </div>
+          <div class="flex items-baseline justify-center gap-1 my-1">
+            <span id="weekly-percentage" class="text-6xl font-extrabold tracking-tight">0</span>
+            <span class="text-2xl font-bold opacity-75">%</span>
+          </div>
+          <p id="weekly-fraction" class="text-sm font-medium opacity-80 mb-4">0 van 0 geplande habits gedaan</p>
+
+          <!-- Voortgangsbalk met 70% en 85% markeringen -->
+          <div class="relative w-full h-3.5 bg-black/10 dark:bg-white/10 rounded-full overflow-hidden mb-2">
+            <div id="weekly-progress-bar" class="h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            <!-- 70% markeerlijn -->
+            <div class="absolute top-0 bottom-0 left-[70%] w-0.5 bg-white/70 dark:bg-slate-900/70"></div>
+            <!-- 85% markeerlijn -->
+            <div class="absolute top-0 bottom-0 left-[85%] w-0.5 bg-white/70 dark:bg-slate-900/70"></div>
+          </div>
+          <div class="flex justify-between text-[11px] font-semibold opacity-70 mb-4 px-0.5">
+            <span>0% Repair</span>
+            <span class="ml-12">70% Stabilize</span>
+            <span>85% Push</span>
+          </div>
+
+          <p id="weekly-advice" class="text-sm leading-relaxed font-medium bg-white/60 dark:bg-slate-900/50 rounded-2xl p-3.5 text-left">
+            <!-- Advies uit video -->
+          </p>
+        </div>
+
+        <!-- Meest gemiste habit kaart -->
+        <div id="most-missed-card" class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Meest gemist deze week</h3>
+          <div id="most-missed-content" class="text-sm text-slate-700 dark:text-slate-200">
+            <!-- Dynamisch -->
+          </div>
+        </div>
+
+        <!-- Weekoverzicht Matrix (Ma t/m Zo per habit) -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Weekoverzicht per habit</h3>
+          <div id="weekly-matrix" class="space-y-2.5 overflow-x-auto no-scrollbar">
+            <!-- Dynamisch -->
+          </div>
+        </div>
+
+        <!-- Reflectienotities van deze week -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Wat maakte het moeilijker? (Notities)</h3>
+          <div id="weekly-notes-list" class="space-y-2.5">
+            <!-- Dynamisch -->
+          </div>
+        </div>
+
+        <!-- Compacte Weekgeschiedenis -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Weekgeschiedenis</h3>
+          <div id="weekly-history-list" class="space-y-2">
+            <!-- Dynamisch -->
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: HABITS BEHEREN -->
+      <section id="tab-habits" class="hidden space-y-4 animate-fade-in">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Jouw Habits</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Houd het haalbaar en concreet per dag.</p>
+          </div>
+          <button id="add-habit-btn" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-sm font-semibold shadow-sm shadow-emerald-600/20 flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Nieuwe
+          </button>
+        </div>
+
+        <div id="habits-manage-list" class="space-y-3">
+          <!-- Dynamisch gevuld -->
+        </div>
+
+        <div class="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 rounded-3xl p-4 text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
+          <strong>Tip uit Habit Theory:</strong> Kies liever 2 tot 4 kleine gewoontes die je ook op drukke dagen haalt. Zit je een week op <strong>≤ 69% (Repair)</strong>? Verklein de gewoonte die je het vaakst mist in plaats van helemaal opnieuw te beginnen.
+        </div>
+      </section>
+
+      <!-- TAB 4: INSTELLINGEN -->
+      <section id="tab-settings" class="hidden space-y-4 animate-fade-in">
+        <!-- Uiterlijk -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Weergave</h3>
+          <div class="flex items-center justify-between py-1">
+            <div>
+              <p class="text-sm font-semibold text-slate-900 dark:text-white">Donkere modus</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Rustiger voor je ogen in de avond</p>
+            </div>
+            <button id="settings-theme-switch" class="w-12 h-7 rounded-full bg-slate-200 dark:bg-emerald-600 p-1 transition-colors relative" aria-label="Schakel donkere modus">
+              <div id="settings-theme-knob" class="w-5 h-5 rounded-full bg-white shadow-sm transition-transform transform translate-x-0 dark:translate-x-5"></div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Beveiliging / Wachtwoord wijzigen -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Beveiliging</h3>
+          <form id="change-password-form" class="space-y-3">
+            <div>
+              <label for="new-password-input" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nieuw wachtwoord of PIN</label>
+              <input
+                id="new-password-input"
+                type="password"
+                placeholder="Minimaal 4 tekens..."
+                class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                required
+              />
+            </div>
+            <div>
+              <label for="new-password-confirm" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bevestig nieuw wachtwoord</label>
+              <input
+                id="new-password-confirm"
+                type="password"
+                placeholder="Herhaal nieuw wachtwoord..."
+                class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                required
+              />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-2xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-700 text-white text-sm font-semibold transition">
+              Wachtwoord bijwerken
+            </button>
+          </form>
+
+          <button id="settings-lock-btn" class="w-full py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            Nu vergrendelen
+          </button>
+        </div>
+
+        <!-- Status opslag -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Gegevensopslag</h3>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-600 dark:text-slate-300">Status</span>
+            <span id="sync-status-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">Actief</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+            Al je habits, vinkjes, reflectienotities en weekscores worden automatisch bewaard wanneer je iets aanpast.
+          </p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200/80 dark:border-slate-800 nav-safe">
+      <div class="max-w-lg mx-auto grid grid-cols-4 h-16 px-2">
+        <button data-tab="today" class="nav-btn flex flex-col items-center justify-center gap-1 rounded-2xl text-emerald-600 dark:text-emerald-400 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Vandaag</span>
+        </button>
+
+        <button data-tab="weekly" class="nav-btn flex flex-col items-center justify-center gap-1 rounded-2xl text-slate-500 dark:text-slate-400 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Weekscore</span>
+        </button>
+
+        <button data-tab="habits" class="nav-btn flex flex-col items-center justify-center gap-1 rounded-2xl text-slate-500 dark:text-slate-400 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Habits</span>
+        </button>
+
+        <button data-tab="settings" class="nav-btn flex flex-col items-center justify-center gap-1 rounded-2xl text-slate-500 dark:text-slate-400 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Instellingen</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Modal: Habit Toevoegen / Bewerken -->
+  <div id="habit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="habit-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Nieuwe habit</h3>
+        <button id="habit-modal-close" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="habit-form" class="space-y-4">
+        <input type="hidden" id="habit-edit-id" />
+        <div>
+          <label for="habit-name-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Naam van de habit</label>
+          <input id="habit-name-input" type="text" placeholder="Bijv. 10 minuten wandelen" class="w-full px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+        </div>
+        <div>
+          <label for="habit-goal-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Beschrijving / Doel per dag</label>
+          <input id="habit-goal-input" type="text" placeholder="Bijv. Na de lunch even naar buiten" class="w-full px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="habit-days-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Dagen per week: <span id="habit-days-value" class="text-emerald-600 dark:text-emerald-400 font-bold">7</span>
+          </label>
+          <input id="habit-days-input" type="range" min="1" max="7" value="7" class="w-full accent-emerald-600 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>1 dag</span>
+            <span>4 dagen</span>
+            <span>7 dagen</span>
+          </div>
+        </div>
+
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" id="habit-modal-cancel" class="flex-1 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Annuleren
+          </button>
+          <button type="submit" class="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+            Opslaan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Verwijder bevestiging (geen native confirm()) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 text-center animate-fade-in">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white mb-2">Habit verwijderen?</h3>
+      <p id="confirm-modal-text" class="text-sm text-slate-500 dark:text-slate-400 mb-5">Weet je zeker dat je deze habit wilt verwijderen?</p>
+      <div class="flex gap-2.5">
+        <button id="confirm-cancel-btn" class="flex-1 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          Nee
+        </button>
+        <button id="confirm-ok-btn" class="flex-1 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition">
+          Verwijder
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Applicatie Logic + Beveiligde Opslag -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // === 1. Hulpfuncties voor datums (maandag t/m zondag) ===
+    const DAY_SHORT = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'];
+    const DAY_FULL = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'];
+    const MONTHS_SHORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+    function toDateKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function getMonday(date) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const day = d.getDay(); // 0 = Zo, 1 = Ma, ...
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    function addDays(date, days) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      d.setDate(d.getDate() + days);
+      return d;
+    }
+
+    function getWeekDates(monday) {
+      return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+    }
+
+    function formatShortRange(monday) {
+      const sunday = addDays(monday, 6);
+      const start = `${monday.getDate()} ${MONTHS_SHORT[monday.getMonth()]}`;
+      const end = `${sunday.getDate()} ${MONTHS_SHORT[sunday.getMonth()]}`;
+      return `${start} – ${end}`;
+    }
+
+    function getDayIndexMondayFirst(date) {
+      const d = date.getDay();
+      return d === 0 ? 6 : d - 1;
+    }
+
+    // SHA-256 hash voor wachtwoord/PIN
+    async function hashPassword(str) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode('habitflow-salt-v1:' + str);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // === 2. Standaard Data ===
+    function createDefaultState() {
+      return {
+        passwordHash: null,
+        theme: 'light',
+        habits: [
+          {
+            id: 'habit-water',
+            name: '2 glazen water drinken',
+            goal: 'Direct na het opstaan in de ochtend',
+            daysPerWeek: 7
+          },
+          {
+            id: 'habit-walk',
+            name: '10 minuten wandelen',
+            goal: 'Even naar buiten voor frisse lucht',
+            daysPerWeek: 5
+          }
+        ],
+        // logs[dateKey][habitId] = { status: 'done' | 'missed', note: string }
+        logs: {}
+      };
+    }
+
+    // === 3. Applicatie State ===
+    let state = createDefaultState();
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    let isCloudConnected = false;
+
+    const realToday = new Date();
+    const realTodayKey = toDateKey(realToday);
+    let selectedDateKey = realTodayKey;
+    let todayWeekMonday = getMonday(realToday);
+    let weeklyViewMonday = getMonday(realToday);
+    let activeTab = 'today';
+    let habitToDeleteId = null;
+
+    // === 4. Opslag (Firestore met strikte regels) ===
+    async function initStorage() {
+      try {
+        if (typeof __firebase_config !== 'undefined') {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+          db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          currentUser = auth.currentUser;
+
+          if (currentUser) {
+            isCloudConnected = true;
+            const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'habitTracker', 'state');
+            const snap = await getDoc(docRef);
+            if (snap.exists()) {
+              const saved = snap.data();
+              state = {
+                ...createDefaultState(),
+                ...saved,
+                habits: Array.isArray(saved.habits) ? saved.habits : createDefaultState().habits,
+                logs: saved.logs && typeof saved.logs === 'object' ? saved.logs : {}
+              };
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Fout bij verbinden met opslag:', err);
+        isCloudConnected = false;
+      }
+
+      updateSyncBadge();
+      applyTheme(state.theme);
+      hideLoadingAndShowLock();
+    }
+
+    async function saveState() {
+      if (!isCloudConnected || !currentUser || !db) return;
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'habitTracker', 'state');
+        await setDoc(docRef, state);
+      } catch (err) {
+        console.error('Fout bij opslaan:', err);
+        showToast('Opslaan mislukt, probeer opnieuw');
+      }
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById('sync-status-badge');
+      if (!badge) return;
+      if (isCloudConnected) {
+        badge.textContent = 'Automatisch opgeslagen';
+        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300';
+      } else {
+        badge.textContent = 'Tijdelijke sessie';
+        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300';
+      }
+    }
+
+    // === 5. Toast Melding ===
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const txt = document.getElementById('toast-text');
+      txt.textContent = msg;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, 2200);
+    }
+
+    // === 6. Thema (Licht / Donker) ===
+    function applyTheme(theme) {
+      const html = document.documentElement;
+      const sun = document.getElementById('icon-sun');
+      const moon = document.getElementById('icon-moon');
+      if (theme === 'dark') {
+        html.classList.add('dark');
+        sun.classList.remove('hidden');
+        moon.classList.add('hidden');
+      } else {
+        html.classList.remove('dark');
+        sun.classList.add('hidden');
+        moon.classList.remove('hidden');
+      }
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(state.theme);
+      saveState();
+    }
+
+    // === 7. Wachtwoord / Lock Screen ===
+    function hideLoadingAndShowLock() {
+      document.getElementById('loading-screen').classList.add('hidden');
+      showLockScreen();
+    }
+
+    function showLockScreen() {
+      const lockScreen = document.getElementById('lock-screen');
+      const appShell = document.getElementById('app-shell');
+      const subtitle = document.getElementById('lock-subtitle');
+      const confirmWrapper = document.getElementById('lock-confirm-wrapper');
+      const submitBtn = document.getElementById('lock-submit-btn');
+      const errEl = document.getElementById('lock-error');
+
+      document.getElementById('lock-password-input').value = '';
+      document.getElementById('lock-password-confirm').value = '';
+      errEl.classList.add('hidden');
+
+      if (!state.passwordHash) {
+        subtitle.textContent = 'Stel een persoonlijk wachtwoord of PIN in om je tracker te beveiligen.';
+        confirmWrapper.classList.remove('hidden');
+        submitBtn.textContent = 'Instellen & Openen';
+      } else {
+        subtitle.textContent = 'Voer je wachtwoord of PIN in om verder te gaan.';
+        confirmWrapper.classList.add('hidden');
+        submitBtn.textContent = 'Ontgrendelen';
+      }
+
+      appShell.classList.add('hidden');
+      lockScreen.classList.remove('hidden');
+    }
+
+    function unlockApp() {
+      document.getElementById('lock-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      switchTab(activeTab);
+    }
+
+    document.getElementById('lock-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pw = document.getElementById('lock-password-input').value.trim();
+      const confirmPw = document.getElementById('lock-password-confirm').value.trim();
+      const errEl = document.getElementById('lock-error');
+
+      if (pw.length < 4) {
+        errEl.textContent = 'Gebruik minimaal 4 tekens.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (!state.passwordHash) {
+        if (pw !== confirmPw) {
+          errEl.textContent = 'De wachtwoorden komen niet overeen.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        state.passwordHash = await hashPassword(pw);
+        await saveState();
+        showToast('Wachtwoord ingesteld');
+        unlockApp();
+      } else {
+        const enteredHash = await hashPassword(pw);
+        if (enteredHash === state.passwordHash) {
+          unlockApp();
+        } else {
+          errEl.textContent = 'Onjuist wachtwoord of PIN. Probeer opnieuw.';
+          errEl.classList.remove('hidden');
+        }
+      }
+    });
+
+    // === 8. Navigatie / Tabs ===
+    window.switchTab = function(tabName) {
+      activeTab = tabName;
+      ['today', 'weekly', 'habits', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-emerald-600', isActive);
+        btn.classList.toggle('dark:text-emerald-400', isActive);
+        btn.classList.toggle('text-slate-500', !isActive);
+        btn.classList.toggle('dark:text-slate-400', !isActive);
+      });
+
+      const headerTitle = document.getElementById('header-title');
+      const headerSub = document.getElementById('header-subtitle');
+
+      if (tabName === 'today') {
+        headerTitle.textContent = 'Vandaag';
+        headerSub.textContent = formatDutchFullDate(parseDateKey(selectedDateKey));
+        renderTodayTab();
+      } else if (tabName === 'weekly') {
+        headerTitle.textContent = 'Weekscore';
+        headerSub.textContent = 'Zondagse evaluatie · Habit Theory';
+        renderWeeklyTab();
+      } else if (tabName === 'habits') {
+        headerTitle.textContent = 'Habits';
+        headerSub.textContent = `${state.habits.length} actieve gewoonte${state.habits.length === 1 ? '' : 's'}`;
+        renderHabitsTab();
+      } else if (tabName === 'settings') {
+        headerTitle.textContent = 'Instellingen';
+        headerSub.textContent = 'Beveiliging & weergave';
+      }
+    };
+
+    function formatDutchFullDate(date) {
+      const dayName = DAY_FULL[getDayIndexMondayFirst(date)];
+      return `${dayName} ${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // === 9. TAB: VANDAAG ===
+    function renderTodayTab() {
+      const weekDates = getWeekDates(todayWeekMonday);
+      const currentMon = getMonday(realToday);
+      const isCurrentWeek = toDateKey(todayWeekMonday) === toDateKey(currentMon);
+
+      document.getElementById('today-week-label').textContent = isCurrentWeek ? 'Deze week' : 'Geselecteerde week';
+      document.getElementById('today-week-dates').textContent = formatShortRange(todayWeekMonday);
+
+      // Dag-strip tekenen
+      const strip = document.getElementById('day-strip');
+      strip.innerHTML = '';
+      weekDates.forEach((d, idx) => {
+        const key = toDateKey(d);
+        const isSelected = key === selectedDateKey;
+        const isRealToday = key === realTodayKey;
+
+        // Korte statusindicator
+        const dayLogs = state.logs[key] || {};
+        const doneCount = state.habits.filter(h => dayLogs[h.id]?.status === 'done').length;
+        const missedCount = state.habits.filter(h => dayLogs[h.id]?.status === 'missed').length;
+
+        let dotColor = 'bg-transparent';
+        if (state.habits.length > 0 && doneCount === state.habits.length) {
+          dotColor = isSelected ? 'bg-white' : 'bg-emerald-500';
+        } else if (missedCount > 0) {
+          dotColor = isSelected ? 'bg-amber-200' : 'bg-amber-500';
+        } else if (doneCount > 0) {
+          dotColor = isSelected ? 'bg-emerald-200' : 'bg-emerald-400';
+        }
+
+        const btn = document.createElement('button');
+        btn.className = `flex flex-col items-center py-2.5 rounded-2xl transition active:scale-95 ${
+          isSelected
+            ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+            : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+        }`;
+        btn.innerHTML = `
+          <span class="text-[11px] font-semibold ${isSelected ? 'text-emerald-100' : 'text-slate-400 dark:text-slate-400'}">${DAY_SHORT[idx]}</span>
+          <span class="text-sm font-bold mt-0.5 ${isRealToday && !isSelected ? 'text-emerald-600 dark:text-emerald-400' : ''}">${d.getDate()}</span>
+          <span class="w-1.5 h-1.5 rounded-full mt-1 ${dotColor}"></span>
+        `;
+        btn.addEventListener('click', () => {
+          selectedDateKey = key;
+          document.getElementById('header-subtitle').textContent = formatDutchFullDate(d);
+          renderTodayTab();
+        });
+        strip.appendChild(btn);
+      });
+
+      // Voortgangsbalk
+      const selectedDateObj = parseDateKey(selectedDateKey);
+      document.getElementById('selected-day-label').textContent =
+        selectedDateKey === realTodayKey ? 'Vandaag' : formatDutchFullDate(selectedDateObj);
+
+      const dayLogs = state.logs[selectedDateKey] || {};
+      const totalHabits = state.habits.length;
+      const doneToday = state.habits.filter(h => dayLogs[h.id]?.status === 'done').length;
+      const pct = totalHabits > 0 ? Math.round((doneToday / totalHabits) * 100) : 0;
+
+      document.getElementById('daily-progress-text').textContent = `${doneToday} / ${totalHabits} gedaan`;
+      document.getElementById('daily-progress-bar').style.width = `${pct}%`;
+
+      // Zondag banner tonen als het vandaag zondag is
+      const isSunday = realToday.getDay() === 0 && selectedDateKey === realTodayKey;
+      document.getElementById('sunday-banner').classList.toggle('hidden', !isSunday);
+
+      // Habit kaarten
+      const list = document.getElementById('today-habits-list');
+      const empty = document.getElementById('today-empty-state');
+      list.innerHTML = '';
+
+      if (totalHabits === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      state.habits.forEach(habit => {
+        const entry = dayLogs[habit.id] || { status: 'none', note: '' };
+        const status = entry.status || 'none';
+        const note = entry.note || '';
+
+        const card = document.createElement('div');
+        card.className = `bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border transition ${
+          status === 'done'
+            ? 'border-emerald-200 dark:border-emerald-900/70'
+            : status === 'missed'
+            ? 'border-amber-200 dark:border-amber-900/70'
+            : 'border-slate-200/70 dark:border-slate-800'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <h3 class="text-base font-bold text-slate-900 dark:text-white leading-snug">${escapeHtml(habit.name)}</h3>
+              ${habit.goal ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(habit.goal)}</p>` : ''}
+            </div>
+            <span class="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+              ${habit.daysPerWeek}×/wk
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-3.5">
+            <button data-action="none" class="py-2.5 px-2 rounded-2xl text-xs font-semibold border transition active:scale-95 ${
+              status === 'none'
+                ? 'bg-slate-200 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white'
+                : 'bg-slate-50 dark:bg-slate-800/60 border-transparent text-slate-500 dark:text-slate-400'
+            }">
+              Open
+            </button>
+            <button data-action="done" class="py-2.5 px-2 rounded-2xl text-xs font-bold border transition active:scale-95 flex items-center justify-center gap-1 ${
+              status === 'done'
+                ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+                : 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-300'
+            }">
+              <span>✓</span> Gedaan
+            </button>
+            <button data-action="missed" class="py-2.5 px-2 rounded-2xl text-xs font-bold border transition active:scale-95 flex items-center justify-center gap-1 ${
+              status === 'missed'
+                ? 'bg-rose-500 border-rose-500 text-white shadow-sm shadow-rose-500/20'
+                : 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200/70 dark:border-rose-900/50 text-rose-700 dark:text-rose-300'
+            }">
+              <span>✗</span> Gemist
+            </button>
+          </div>
+
+          ${status === 'missed' ? `
+            <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 animate-fade-in">
+              <label class="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 mb-1.5">
+                Wat maakte het vandaag moeilijker? (1 korte regel)
+              </label>
+              <input
+                type="text"
+                maxlength="140"
+                value="${escapeAttr(note)}"
+                placeholder="Bijv. laat thuis, te moe, afgeleid..."
+                class="note-input w-full px-3.5 py-2.5 rounded-xl bg-amber-50/60 dark:bg-slate-800 border border-amber-200/80 dark:border-amber-900/60 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              />
+            </div>
+          ` : ''}
+        `;
+
+        // Klik handlers voor status
+        card.querySelectorAll('[data-action]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const newStatus = btn.dataset.action;
+            if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
+            const prevNote = state.logs[selectedDateKey][habit.id]?.note || '';
+            state.logs[selectedDateKey][habit.id] = {
+              status: newStatus,
+              note: newStatus === 'missed' ? prevNote : ''
+            };
+            saveState();
+            renderTodayTab();
+          });
+        });
+
+        // Reflectienotitie handler
+        const noteInput = card.querySelector('.note-input');
+        if (noteInput) {
+          let saveTimeout = null;
+          noteInput.addEventListener('input', () => {
+            if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
+            state.logs[selectedDateKey][habit.id] = {
+              status: 'missed',
+              note: noteInput.value
+            };
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => {
+              saveState();
+            }, 400);
+          });
+        }
+
+        list.appendChild(card);
+      });
+    }
+
+    document.getElementById('today-prev-week').addEventListener('click', () => {
+      todayWeekMonday = addDays(todayWeekMonday, -7);
+      selectedDateKey = toDateKey(todayWeekMonday);
+      renderTodayTab();
+    });
+
+    document.getElementById('today-next-week').addEventListener('click', () => {
+      todayWeekMonday = addDays(todayWeekMonday, 7);
+      selectedDateKey = toDateKey(todayWeekMonday);
+      renderTodayTab();
+    });
+
+    // === 10. TAB: WEEKSCORE (ZONDAGSE EVALUATIE) ===
+    function calculateWeekStats(monday) {
+      const weekDates = getWeekDates(monday);
+      let totalPlanned = 0;
+      let totalDone = 0;
+      const missedPerHabit = {};
+      const notes = [];
+
+      state.habits.forEach(habit => {
+        totalPlanned += Number(habit.daysPerWeek) || 7;
+        missedPerHabit[habit.id] = 0;
+      });
+
+      weekDates.forEach((d, dayIdx) => {
+        const key = toDateKey(d);
+        const dayLogs = state.logs[key] || {};
+        state.habits.forEach(habit => {
+          const entry = dayLogs[habit.id];
+          if (entry?.status === 'done') {
+            totalDone += 1;
+          } else if (entry?.status === 'missed') {
+            missedPerHabit[habit.id] = (missedPerHabit[habit.id] || 0) + 1;
+            if (entry.note && entry.note.trim()) {
+              notes.push({
+                dayLabel: `${DAY_SHORT[dayIdx]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`,
+                habitName: habit.name,
+                note: entry.note.trim()
+              });
+            }
+          }
+        });
+      });
+
+      const percentage = totalPlanned > 0 ? Math.min(100, Math.round((totalDone / totalPlanned) * 100)) : 0;
+
+      // Status volgens Ashley Pierre (Push / Stabilize / Repair)
+      let status = 'repair';
+      let label = 'Repair Week';
+      let advice = 'Geen paniek en niet opnieuw beginnen. Kies de habit die je het vaakst hebt gemist en maak die volgende week makkelijker om terug te keren naar stabiliteit.';
+      if (percentage >= 85) {
+        status = 'push';
+        label = 'Push Week';
+        advice = 'Goed bezig! Je kunt de moeilijkheidsgraad van een habit iets verhogen of een nieuwe habit toevoegen.';
+      } else if (percentage >= 70) {
+        status = 'stabilize';
+        label = 'Stabilize Week';
+        advice = 'Stabiel! Verander niets en houd dit niveau volgende week vast.';
+      }
+
+      // Meest gemiste habit bepalen
+      let mostMissedHabit = null;
+      let maxMissed = 0;
+      state.habits.forEach(habit => {
+        const count = missedPerHabit[habit.id] || 0;
+        if (count > maxMissed) {
+          maxMissed = count;
+          mostMissedHabit = { habit, count };
+        }
+      });
+
+      return { totalPlanned, totalDone, percentage, status, label, advice, mostMissedHabit, notes, weekDates };
+    }
+
+    function renderWeeklyTab() {
+      const currentMon = getMonday(realToday);
+      const isCurrentWeek = toDateKey(weeklyViewMonday) === toDateKey(currentMon);
+
+      document.getElementById('weekly-title-badge').textContent = isCurrentWeek ? 'Huidige week' : 'Weekoverzicht';
+      document.getElementById('weekly-date-range').textContent = formatShortRange(weeklyViewMonday);
+
+      const stats = calculateWeekStats(weeklyViewMonday);
+
+      // Kleuren op basis van status
+      const card = document.getElementById('weekly-status-card');
+      const pill = document.getElementById('weekly-status-pill');
+      const bar = document.getElementById('weekly-progress-bar');
+
+      if (stats.status === 'push') {
+        card.className = 'rounded-3xl p-6 shadow-sm border text-center bg-emerald-50 border-emerald-200 text-emerald-950 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-100 transition-colors';
+        pill.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3 bg-emerald-600 text-white';
+        bar.className = 'h-full rounded-full transition-all duration-500 bg-emerald-500';
+      } else if (stats.status === 'stabilize') {
+        card.className = 'rounded-3xl p-6 shadow-sm border text-center bg-amber-50 border-amber-200 text-amber-950 dark:bg-amber-950/40 dark:border-amber-900 dark:text-amber-100 transition-colors';
+        pill.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3 bg-amber-500 text-white';
+        bar.className = 'h-full rounded-full transition-all duration-500 bg-amber-500';
+      } else {
+        card.className = 'rounded-3xl p-6 shadow-sm border text-center bg-rose-50 border-rose-200 text-rose-950 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-100 transition-colors';
+        pill.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3 bg-rose-500 text-white';
+        bar.className = 'h-full rounded-full transition-all duration-500 bg-rose-500';
+      }
+
+      pill.textContent = stats.label;
+      document.getElementById('weekly-percentage').textContent = stats.percentage;
+      document.getElementById('weekly-fraction').textContent = `${stats.totalDone} van ${stats.totalPlanned} geplande habits gedaan`;
+      bar.style.width = `${stats.percentage}%`;
+      document.getElementById('weekly-advice').textContent = stats.advice;
+
+      // Meest gemiste habit
+      const mmContent = document.getElementById('most-missed-content');
+      if (stats.mostMissedHabit) {
+        mmContent.innerHTML = `
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="font-bold text-slate-900 dark:text-white">${escapeHtml(stats.mostMissedHabit.habit.name)}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Focuspunt om eventueel iets makkelijker te maken.</p>
+            </div>
+            <span class="shrink-0 px-3 py-1 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-xs font-bold">
+              ${stats.mostMissedHabit.count}× gemist
+            </span>
+          </div>
+        `;
+      } else {
+        mmContent.innerHTML = `<p class="text-slate-500 dark:text-slate-400">Geen gemiste habits gemarkeerd in deze week.</p>`;
+      }
+
+      // Weekmatrix
+      const matrix = document.getElementById('weekly-matrix');
+      matrix.innerHTML = '';
+      if (state.habits.length === 0) {
+        matrix.innerHTML = `<p class="text-xs text-slate-500">Voeg eerst habits toe om het overzicht te zien.</p>`;
+      } else {
+        state.habits.forEach(habit => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-0';
+          const dots = stats.weekDates.map((d, i) => {
+            const st = state.logs[toDateKey(d)]?.[habit.id]?.status || 'none';
+            let cls = 'bg-slate-100 dark:bg-slate-800 text-slate-400';
+            let sym = '·';
+            if (st === 'done') { cls = 'bg-emerald-500 text-white'; sym = '✓'; }
+            if (st === 'missed') { cls = 'bg-rose-500 text-white'; sym = '✗'; }
+            return `<div class="w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold ${cls}" title="${DAY_SHORT[i]}">${sym}</div>`;
+          }).join('');
+
+          row.innerHTML = `
+            <span class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate flex-1 min-w-[90px]">${escapeHtml(habit.name)}</span>
+            <div class="flex items-center gap-1 shrink-0">${dots}</div>
+          `;
+          matrix.appendChild(row);
+        });
+      }
+
+      // Notities
+      const notesList = document.getElementById('weekly-notes-list');
+      notesList.innerHTML = '';
+      if (stats.notes.length === 0) {
+        notesList.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400">Nog geen reflectienotities deze week. Zodra je een habit op 'Gemist' zet kun je kort opschrijven wat het moeilijker maakte.</p>`;
+      } else {
+        stats.notes.forEach(n => {
+          const item = document.createElement('div');
+          item.className = 'p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/60';
+          item.innerHTML = `
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+              <span>${escapeHtml(n.habitName)}</span>
+              <span>${escapeHtml(n.dayLabel)}</span>
+            </div>
+            <p class="text-sm text-slate-800 dark:text-slate-100">"${escapeHtml(n.note)}"</p>
+          `;
+          notesList.appendChild(item);
+        });
+      }
+
+      // Compacte weekgeschiedenis (laatste 6 weken)
+      const histList = document.getElementById('weekly-history-list');
+      histList.innerHTML = '';
+      for (let i = 0; i < 6; i++) {
+        const mon = addDays(currentMon, -7 * i);
+        const s = calculateWeekStats(mon);
+        let badgeCls = 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300';
+        if (s.status === 'push') badgeCls = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300';
+        else if (s.status === 'stabilize') badgeCls = 'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300';
+
+        const btn = document.createElement('button');
+        btn.className = 'w-full flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-left';
+        btn.innerHTML = `
+          <div>
+            <p class="text-xs font-bold text-slate-800 dark:text-slate-100">${formatShortRange(mon)}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">${s.totalDone}/${s.totalPlanned} gedaan</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-slate-900 dark:text-white">${s.percentage}%</span>
+            <span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${badgeCls}">${s.label.replace(' Week', '')}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          weeklyViewMonday = mon;
+          renderWeeklyTab();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        histList.appendChild(btn);
+      }
+    }
+
+    document.getElementById('weekly-prev-btn').addEventListener('click', () => {
+      weeklyViewMonday = addDays(weeklyViewMonday, -7);
+      renderWeeklyTab();
+    });
+
+    document.getElementById('weekly-next-btn').addEventListener('click', () => {
+      weeklyViewMonday = addDays(weeklyViewMonday, 7);
+      renderWeeklyTab();
+    });
+
+    // === 11. TAB: HABITS BEHEREN ===
+    function renderHabitsTab() {
+      const list = document.getElementById('habits-manage-list');
+      list.innerHTML = '';
+
+      if (state.habits.length === 0) {
+        list.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-8 text-center border border-dashed border-slate-300 dark:border-slate-700">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Nog geen habits. Voeg er een toe met de knop rechtsboven.</p>
+          </div>
+        `;
+        return;
+      }
+
+      state.habits.forEach(habit => {
+        const card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slate-900 rounded-3xl p-4 shadow-sm border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3';
+        card.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(habit.name)}</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(habit.goal || 'Geen extra toelichting')}</p>
+            <span class="inline-block mt-2 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              ${habit.daysPerWeek} dagen per week
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button class="edit-btn p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition" aria-label="Bewerk habit">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/></svg>
+            </button>
+            <button class="delete-btn p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 active:scale-95 transition" aria-label="Verwijder habit">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+            </button>
+          </div>
+        `;
+
+        card.querySelector('.edit-btn').addEventListener('click', () => openHabitModal(habit));
+        card.querySelector('.delete-btn').addEventListener('click', () => openConfirmDelete(habit));
+        list.appendChild(card);
+      });
+    }
+
+    // Modal functies
+    function openHabitModal(habit = null) {
+      document.getElementById('habit-modal-title').textContent = habit ? 'Habit bewerken' : 'Nieuwe habit';
+      document.getElementById('habit-edit-id').value = habit ? habit.id : '';
+      document.getElementById('habit-name-input').value = habit ? habit.name : '';
+      document.getElementById('habit-goal-input').value = habit ? (habit.goal || '') : '';
+      const days = habit ? habit.daysPerWeek : 7;
+      document.getElementById('habit-days-input').value = days;
+      document.getElementById('habit-days-value').textContent = days;
+      document.getElementById('habit-modal').classList.remove('hidden');
+    }
+
+    function closeHabitModal() {
+      document.getElementById('habit-modal').classList.add('hidden');
+    }
+
+    document.getElementById('add-habit-btn').addEventListener('click', () => openHabitModal(null));
+    document.getElementById('habit-modal-close').addEventListener('click', closeHabitModal);
+    document.getElementById('habit-modal-cancel').addEventListener('click', closeHabitModal);
+    document.getElementById('habit-days-input').addEventListener('input', (e) => {
+      document.getElementById('habit-days-value').textContent = e.target.value;
+    });
+
+    document.getElementById('habit-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('habit-edit-id').value;
+      const name = document.getElementById('habit-name-input').value.trim();
+      const goal = document.getElementById('habit-goal-input').value.trim();
+      const daysPerWeek = Number(document.getElementById('habit-days-input').value);
+      if (!name) return;
+
+      if (id) {
+        const idx = state.habits.findIndex(h => h.id === id);
+        if (idx !== -1) state.habits[idx] = { id, name, goal, daysPerWeek };
+        showToast('Habit bijgewerkt');
+      } else {
+        state.habits.push({
+          id: 'habit-' + Date.now().toString(36),
+          name,
+          goal,
+          daysPerWeek
+        });
+        showToast('Habit toegevoegd');
+      }
+
+      saveState();
+      closeHabitModal();
+      renderHabitsTab();
+      document.getElementById('header-subtitle').textContent = `${state.habits.length} actieve gewoonte${state.habits.length === 1 ? '' : 's'}`;
+    });
+
+    // Verwijder bevestiging modal
+    function openConfirmDelete(habit) {
+      habitToDeleteId = habit.id;
+      document.getElementById('confirm-modal-text').textContent = `Weet je zeker dat je "${habit.name}" wilt verwijderen?`;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+      habitToDeleteId = null;
+      document.getElementById('confirm-modal').classList.add('hidden');
+    });
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (habitToDeleteId) {
+        state.habits = state.habits.filter(h => h.id !== habitToDeleteId);
+        saveState();
+        showToast('Habit verwijderd');
+        renderHabitsTab();
+      }
+      habitToDeleteId = null;
+      document.getElementById('confirm-modal').classList.add('hidden');
+    });
+
+    // === 12. Instellingen & Header knoppen ===
+    document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
+    document.getElementById('settings-theme-switch').addEventListener('click', toggleTheme);
+    document.getElementById('quick-lock-btn').addEventListener('click', showLockScreen);
+    document.getElementById('settings-lock-btn').addEventListener('click', showLockScreen);
+
+    document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pw = document.getElementById('new-password-input').value.trim();
+      const confirmPw = document.getElementById('new-password-confirm').value.trim();
+      if (pw.length < 4) {
+        showToast('Gebruik minimaal 4 tekens');
+        return;
+      }
+      if (pw !== confirmPw) {
+        showToast('Wachtwoorden komen niet overeen');
+        return;
+      }
+      state.passwordHash = await hashPassword(pw);
+      await saveState();
+      document.getElementById('new-password-input').value = '';
+      document.getElementById('new-password-confirm').value = '';
+      showToast('Wachtwoord bijgewerkt');
+    });
+
+    // Veilige HTML-escaping
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    // Start app
+    initStorage();
+  </script>
+</body>
+</html>
